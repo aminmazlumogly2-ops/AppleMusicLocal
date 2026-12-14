@@ -1,0 +1,8 @@
+*.ipa
+*.xcarchive
+build/
+DerivedData/
+*.xcodeproj/xcuserdata/
+.DS_Store
+__pycache__/
+*.musicbackup

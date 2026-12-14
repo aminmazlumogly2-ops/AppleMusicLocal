@@ -1,0 +1,91 @@
+name: Build Музыка IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner"
+        type: choice
+        options: [macos-15, macos-26, macos-latest]
+        default: macos-15
+      profile:
+        description: "Профиль сборки"
+        type: choice
+        options: [SingleAppID, FullWithWidgets]
+        default: SingleAppID
+  push:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Widgets/**'
+      - 'project.yml'
+      - 'Tools/**'
+      - '.github/workflows/build-ipa.yml'
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          LATEST=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          echo "Xcode: $LATEST"; sudo xcode-select -s "$LATEST/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Select build profile
+        run: |
+          PROFILE="${{ inputs.profile }}"
+          echo "Profile: ${PROFILE:-SingleAppID}"
+          if [ "${PROFILE:-SingleAppID}" = "FullWithWidgets" ]; then
+            python3 tools/make_full_project.py
+            mv project.full.yml project.yml
+            cat project.yml
+          fi
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned archive
+        run: |
+          xcodebuild clean archive \
+            -project "Музыка.xcodeproj" \
+            -scheme "Музыка" \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/Muzyka.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_ENTITLEMENTS=""
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload artifacts
+          APP="build/Muzyka.xcarchive/Products/Applications/Музыка.app"
+          if [ ! -d "$APP" ]; then
+            echo "Archive app missing, searching:"; find build -name "*.app" -maxdepth 6
+            APP=$(find build -name "Музыка.app" -type d | head -1)
+          fi
+          test -d "$APP" || { echo "Музыка.app not found"; exit 1; }
+          cp -R "$APP" Payload/
+          test -d Payload/Музыка.app || { echo "Payload/Музыка.app missing"; exit 1; }
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" Payload/Музыка.app/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Print :CFBundleName" Payload/Музыка.app/Info.plist || true
+          file Payload/Музыка.app/Музыка || true
+          zip -r -y artifacts/Music-unsigned.ipa Payload
+          echo "IPA contents:"; zipinfo -1 artifacts/Music-unsigned.ipa | head -40
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Music-unsigned-ipa
+          path: artifacts/Music-unsigned.ipa
+          retention-days: 7
