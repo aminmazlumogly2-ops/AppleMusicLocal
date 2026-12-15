@@ -142,7 +142,7 @@ final class AudioEngine: NSObject, ObservableObject {
         setDynamicsParam("attackTime", 0.005); setDynamicsParam("releaseTime", 0.25)
         setDynamicsParam("masterGain", 0); setDynamicsParam("compressionAmount", 0.55)
         // Tap на mixer: анализ амплитуды/середины для Haptics в фоновой очереди
-        mixer.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] (buffer: AVAudioPCMBuffer, _) in
+        mixer.installTap(onBus: 0, bufferSize: 1024, format: mixer.outputFormat(forBus: 0)) { [weak self] (buffer: AVAudioPCMBuffer, time: AVAudioTime) in
             guard let self else { return }
             let ch = buffer.channelData?[0]
             let frames = Int(buffer.frameLength)
@@ -168,7 +168,7 @@ final class AudioEngine: NSObject, ObservableObject {
         delayNode.bypass = !spatialEnabled
         reverbNode.bypass = !spatialEnabled
     }
-    private func applyVolume() {
+    func applyVolume() {
         engine.mainMixerNode.outputVolume = volume
         let g = soundCheckGain(for: current)
         activePlayer.volume = g

@@ -21,9 +21,9 @@ final class PartyServer {
         guard listener == nil else { return urlString }
         let params: NWParameters = NWParameters.tcp
         params.allowLocalEndpointReuse = true
-        guard let l = try? NWListener(using: params, port: NWEndpoint.Port(integerLiteral: 0)) else { return nil }
+        guard let l = try? NWListener(using: params, port: NWEndpoint.Port.any) else { return nil }
         l.newConnectionHandler = { [weak self] conn in self?.handle(conn) }
-        l.start(queue: .global(qos: .userInitiated))
+        l.start(queue: DispatchQueue.global(qos: .userInitiated))
         listener = l
         for _ in 0..<20 {
             if let p = l.port?.rawValue { port = p; break }

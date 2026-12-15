@@ -14,7 +14,7 @@ enum LyricsTranslator {
         // Разбиваем по токенам CFStringTokenizer и транслитерируем каждый в латиницу.
         let nsText = text as NSString
         let tokenizer = CFStringTokenizerCreate(nil, text as CFString, CFRange(location: 0, length: nsText.length),
-                                                  CFStringTokenizerTokenType.unitLineBreak, Locale(identifier: "en") as CFLocale)
+                                                  CFStringTokenizerTokenType(rawValue: UInt(kCFStringTokenizerUnitLineBreak)), Locale(identifier: "en") as CFLocale)
         var out = ""
         while CFStringTokenizerAdvanceToNextToken(tokenizer) != CFStringTokenizerTokenType.none {
             let r = CFStringTokenizerGetCurrentTokenRange(tokenizer)
@@ -32,6 +32,7 @@ enum LyricsTranslator {
         guard !sample.isEmpty else { return lines }
         // Источник определяем по скрипту первой строки
         let source = detectSource(sample)
+        guard #available(iOS 26.0, *) else { return nil } // installedSource-init только iOS 26+; ниже перевод недоступен, UI оставит оригинал
         let session = TranslationSession(installedSource: source.language, target: target.language)
         // Предзагрузка языковой пары (на физическом iPhone скачивает модель офлайн)
         try? await session.prepareTranslation()
@@ -101,7 +102,7 @@ final class HapticsEngine: ObservableObject, @unchecked Sendable {
 
     private func restartPlayer() {
         guard let e = engine else { return }
-        player?.cancel()
+        try? player?.cancel()
         let event = CHHapticEvent(eventType: .hapticContinuous,
                                   parameters: [
                                     CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.3),
@@ -121,8 +122,8 @@ final class HapticsEngine: ObservableObject, @unchecked Sendable {
         let scaled = Float(min(1.0, max(0.03, Double(energy) * intensity * 1.6)))
         let sharp: Float = modeVocalsOnly ? 0.2 + level.mid * 0.3 : 0.5 + level.mid * 0.4
         p.sendParameters([
-            CHHapticDynamicParameter(parameterID: .hapticIntensity, value: scaled),
-            CHHapticDynamicParameter(parameterID: .hapticSharpness, value: min(1, sharp))
+            CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: scaled, relativeTime: 0),
+            CHHapticDynamicParameter(parameterID: .hapticSharpnessControl, value: min(1, sharp), relativeTime: 0)
         ], atTime: CHHapticTimeImmediate)
     }
 
@@ -134,7 +135,7 @@ final class HapticsEngine: ObservableObject, @unchecked Sendable {
 
     func stop() {
         timer?.invalidate(); timer = nil
-        player?.cancel()
+        try? player?.cancel()
         player = nil
         if observerAdded {
             NotificationCenter.default.removeObserver(self, name: UIApplication.willEnterForegroundNotification, object: nil)
