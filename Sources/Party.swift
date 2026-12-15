@@ -10,17 +10,18 @@ import Network
 // Работает в одной Wi-Fi/точке доступа на бесплатной подписи: гости подключаются
 // по прямому IP из QR, дополнительное приложение не нужно (страница в браузере).
 
-enum PartyServer {
+final class PartyServer {
     static let shared = PartyServer()
+    private init() {}
     private var listener: NWListener?
     private(set) var port: UInt16?
     var onAddTrack: ((String) -> Void)?
 
     func start() -> String? {
         guard listener == nil else { return urlString }
-        let params = NWParameters.tcp
+        let params: NWParameters = NWParameters.tcp
         params.allowLocalEndpointReuse = true
-        guard let l = try? NWListener(using: params, port: NWEndpoint.Port.any) else { return nil }
+        guard let l = try? NWListener(using: params, port: NWEndpoint.Port(integerLiteral: 0)) else { return nil }
         l.newConnectionHandler = { [weak self] conn in self?.handle(conn) }
         l.start(queue: .global(qos: .userInitiated))
         listener = l
@@ -51,7 +52,7 @@ enum PartyServer {
             guard let next = ptr.pointee.ifa_next else { break }
             ptr = next
         }
-        guard let a = addr else { return nil }
+        guard var a = addr else { return nil }
         var buf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
         inet_ntop(AF_INET, &a.sin_addr, &buf, socklen_t(INET_ADDRSTRLEN))
         return String(cString: buf)
@@ -101,7 +102,7 @@ struct PartyView: View {
         NavigationStack {
             VStack(spacing: 16) {
                 Text("Гости сканируют QR или открывают ссылку и добавляют треки в общую очередь. Телефоны — в одной Wi-Fi сети или точке доступа.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineAlignment(.center)
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 if let qr {
                     Image(uiImage: qr).resizable().interpolation(.none).frame(width: 220, height: 220)
                         .background(.white).clipShape(RoundedRectangle(cornerRadius: 12))

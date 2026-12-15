@@ -34,7 +34,7 @@ struct OpenPartyIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         if let url = URL(string: "musicapp://party") {
-            UIApplication.shared.open(url)
+            await UIApplication.shared.open(url)
         }
         return .result()
     }
@@ -46,7 +46,7 @@ struct OpenCarModeIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         if let url = URL(string: "musicapp://automode") {
-            UIApplication.shared.open(url)
+            await UIApplication.shared.open(url)
         }
         return .result()
     }

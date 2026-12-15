@@ -11,23 +11,19 @@ enum LyricsTranslator {
     /// (kCFStringTokenizerTransformLatinTranscription обрабатывает кандзи в ромадзи),
     /// остальные письменности — CFStringTransform toLatin.
     static func transliterate(_ text: String) -> String {
-        let cfText = text as CFString
-        let lang = Locale(identifier: "en") as CFLocale
-        let tokenizer = CFStringTokenizerCreate(nil, cfText, CFRange(location: 0, length: (text as NSString).length),
-                                                  kCFStringTokenizerTransformLatinTranscription, lang)
+        // Разбиваем по токенам CFStringTokenizer и транслитерируем каждый в латиницу.
+        let nsText = text as NSString
+        let tokenizer = CFStringTokenizerCreate(nil, text as CFString, CFRange(location: 0, length: nsText.length),
+                                                  CFStringTokenizerTokenType.unitLineBreak, Locale(identifier: "en") as CFLocale)
         var out = ""
-        while CFStringTokenizerAdvanceToNextToken(tokenizer) != false {
+        while CFStringTokenizerAdvanceToNextToken(tokenizer) != CFStringTokenizerTokenType.none {
             let r = CFStringTokenizerGetCurrentTokenRange(tokenizer)
-            let token = (text as NSString).substring(with: r)
-            let t = token.applyingTransform(.toLatin, reverse: false) ?? token
+            let token = nsText.substring(with: r)
+            let t = token.applyingTransform(StringTransform.toLatin, reverse: false) ?? token
             out += t
         }
         if out.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { out = text }
         return out
-    }
-
-    static func availability(source: Locale, target: Locale) -> LanguageAvailability.Availability? {
-        LanguageAvailability().status(from: source, to: target)
     }
 
     /// Пакетный офлайн-перевод с clientIdentifier. Возвращает nil, если язык недоступен/отменено — UI оставляет оригинал.
@@ -36,7 +32,7 @@ enum LyricsTranslator {
         guard !sample.isEmpty else { return lines }
         // Источник определяем по скрипту первой строки
         let source = detectSource(sample)
-        let session = TranslationSession(sourceLanguage: source, targetLanguage: target)
+        let session = TranslationSession(installedSource: source.language, target: target.language)
         // Предзагрузка языковой пары (на физическом iPhone скачивает модель офлайн)
         try? await session.prepareTranslation()
         let requests = lines.enumerated().map { i, s in
@@ -54,7 +50,7 @@ enum LyricsTranslator {
         return results.map { $0.isEmpty ? "" : $0 }
     }
 
-    private static func detectSource(_ s: String) -> Locale? {
+    private static func detectSource(_ s: String) -> Locale {
         for scalar in s.unicodeScalars {
             let v = scalar.value
             if (0x3040...0x30FF).contains(v) || (0x4E00...0x9FFF).contains(v) { return Locale(identifier: "ja") }
@@ -105,7 +101,7 @@ final class HapticsEngine: ObservableObject, @unchecked Sendable {
 
     private func restartPlayer() {
         guard let e = engine else { return }
-        try? player?.cancel(atTime: CHHapticTimeImmediate)
+        player?.cancel()
         let event = CHHapticEvent(eventType: .hapticContinuous,
                                   parameters: [
                                     CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.3),
@@ -125,8 +121,8 @@ final class HapticsEngine: ObservableObject, @unchecked Sendable {
         let scaled = Float(min(1.0, max(0.03, Double(energy) * intensity * 1.6)))
         let sharp: Float = modeVocalsOnly ? 0.2 + level.mid * 0.3 : 0.5 + level.mid * 0.4
         p.sendParameters([
-            CHHapticEventParameter(parameterID: .hapticIntensity, value: scaled),
-            CHHapticEventParameter(parameterID: .hapticSharpness, value: min(1, sharp))
+            CHHapticDynamicParameter(parameterID: .hapticIntensity, value: scaled),
+            CHHapticDynamicParameter(parameterID: .hapticSharpness, value: min(1, sharp))
         ], atTime: CHHapticTimeImmediate)
     }
 
@@ -138,7 +134,7 @@ final class HapticsEngine: ObservableObject, @unchecked Sendable {
 
     func stop() {
         timer?.invalidate(); timer = nil
-        try? player?.cancel(atTime: CHHapticTimeImmediate)
+        player?.cancel()
         player = nil
         if observerAdded {
             NotificationCenter.default.removeObserver(self, name: UIApplication.willEnterForegroundNotification, object: nil)

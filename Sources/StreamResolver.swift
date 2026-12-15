@@ -140,7 +140,8 @@ enum StreamResolver {
                         URLQueryItem(name: "search", value: "\(track.artist) \(track.title)"), URLQueryItem(name: "limit", value: "10"), URLQueryItem(name: "audioformat", value: "mp32")]
         let r: JamendoResp = try await Net.get(c.url!)
         for t in r.results ?? [] {
-            guard let audio = t.audio, let name = (t.name ?? "").lowercased() else { continue }
+            guard let audio = t.audio else { continue }
+            let name = (t.name ?? "").lowercased()
             if !userWantsBanned, bannedWords.contains(where: { name.contains($0) }) { continue }
             if ref > 30, let d = t.duration, abs(d - ref) > 15 { continue }
             return audio

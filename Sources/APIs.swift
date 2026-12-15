@@ -213,13 +213,13 @@ private actor MBThrottle {
     }
 }
 struct MBEventsResponse: Decodable { let events: [MBEvent]? }
-struct MBEvent: Decodable, Identifiable, Codable, Hashable {
+struct MBEvent: Identifiable, Codable, Hashable {
     let id: String?; let type: String?; let name: String?; let date: String?; let setlist: String?
     let area: MBArea?; let artistCredit: [MBArtistCredit]?
 }
-struct MBArea: Decodable, Codable, Hashable { let name: String? }
-struct MBArtistCredit: Decodable, Codable, Hashable { let artist: MBArtist? }
-struct MBArtist: Decodable, Codable, Hashable { let id: String?; let name: String? }
+struct MBArea: Codable, Hashable { let name: String? }
+struct MBArtistCredit: Codable, Hashable { let artist: MBArtist? }
+struct MBArtist: Codable, Hashable { let id: String?; let name: String? }
 
 enum ConcertsAPI {
     private static func mbRequest(_ url: URL) async -> Data? {

@@ -208,7 +208,7 @@ struct FullPlayerView: View {
         }
     }
     private var currentLyricLineText: String? {
-        lines.last(where: { $0.time <= audio.currentTime + 0.3 })?.text
+        lyrics.last(where: { $0.time <= audio.currentTime + 0.3 })?.text
     }
 
     private var manualLyricsEditor: some View {

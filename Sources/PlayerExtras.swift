@@ -115,14 +115,14 @@ final class SelfieRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, Obse
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("selfie-sing-\(Int(Date().timeIntervalSince1970)).mov")
         outputURL = url
         if movieOutput.isRecording { return }
-        movieOutput.startRecording(to: url, outputFileType: .mov, recordingDelegate: self)
+        movieOutput.startRecording(to: url, recordingDelegate: self)
         isRecording = true
     }
     func stop() {
         if movieOutput.isRecording { movieOutput.stopRecording() }
         isRecording = false
     }
-    func captureOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
+    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
         guard error == nil, let url = outputURL else { return }
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
             guard status == .authorized || status == .limited else { return }

@@ -64,7 +64,14 @@ final class AudioEngine: NSObject, ObservableObject {
     let eq = AVAudioUnitEQ(numberOfBands: 10)
     let delayNode = AVAudioUnitDelay()
     let reverbNode = AVAudioUnitReverb()
-    let dynamics = AVAudioUnitDynamicsProcessor()
+    let dynamics: AVAudioUnitEffect = {
+        var desc = AudioComponentDescription()
+        desc.componentType = kAudioUnitType_Effect
+        desc.componentSubType = OSType(0x636d7072) // 'cmpr' AUCompressor
+        desc.componentManufacturer = kAudioUnitManufacturer_Apple
+        desc.componentFlags = 0; desc.componentFlagsMask = 0
+        return AVAudioUnitEffect(audioComponentDescription: desc)
+    }()
     var useB = false
     var activeFile: AVAudioFile?
     var inactiveFile: AVAudioFile?
@@ -75,9 +82,9 @@ final class AudioEngine: NSObject, ObservableObject {
     var playStartedAt: Date?
     var playRate: Float = 1
     private var timer: Timer?
-    private var artworkImage: UIImage?
-    private var soundCheckGains: [String: Float] = [:]
-    private var bpmCache: [String: Double] = [:]
+    var artworkImage: UIImage?
+    var soundCheckGains: [String: Float] = [:]
+    var bpmCache: [String: Double] = [:]
     var preparedNextToken: Int?
     var preparingNext = false
 
@@ -131,10 +138,11 @@ final class AudioEngine: NSObject, ObservableObject {
         }
         delayNode.delayTime = 0.28; delayNode.feedback = 18; delayNode.lowPassCutoff = 6000; delayNode.wetDryMix = 18; delayNode.bypass = true
         reverbNode.loadFactoryPreset(.mediumHall); reverbNode.wetDryMix = 25; reverbNode.bypass = true
-        dynamics.threshold = -16; dynamics.headRoom = 6; dynamics.attackTime = 0.005; dynamics.releaseTime = 0.25
-        dynamics.masterGain = 0; dynamics.compressionAmount = 0.55
+        setDynamicsParam("threshold", -16); setDynamicsParam("headRoom", 6)
+        setDynamicsParam("attackTime", 0.005); setDynamicsParam("releaseTime", 0.25)
+        setDynamicsParam("masterGain", 0); setDynamicsParam("compressionAmount", 0.55)
         // Tap на mixer: анализ амплитуды/середины для Haptics в фоновой очереди
-        mixer.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
+        mixer.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] (buffer: AVAudioPCMBuffer, _) in
             guard let self else { return }
             let ch = buffer.channelData?[0]
             let frames = Int(buffer.frameLength)
@@ -151,6 +159,11 @@ final class AudioEngine: NSObject, ObservableObject {
         applyVolume()
     }
 
+    func setDynamicsParam(_ identifier: String, _ value: Float) {
+        guard let tree = dynamics.auAudioUnit.parameterTree else { return }
+        for param in tree.allParameters where param.identifier == identifier { param.value = value }
+    }
+
     private func applySpatial() {
         delayNode.bypass = !spatialEnabled
         reverbNode.bypass = !spatialEnabled
@@ -160,7 +173,7 @@ final class AudioEngine: NSObject, ObservableObject {
         let g = soundCheckGain(for: current)
         activePlayer.volume = g
     }
-    private func soundCheckGain(for track: Track?) -> Float {
+    func soundCheckGain(for track: Track?) -> Float {
         guard soundCheckEnabled, let id = track?.id, let g = soundCheckGains[id] else { return 1 }
         return g
     }
@@ -200,7 +213,7 @@ final class AudioEngine: NSObject, ObservableObject {
     private func updateNowPlayingThrottled() {
         if Date().timeIntervalSince(lastNowPlayingUpdate) > 1 { lastNowPlayingUpdate = Date(); updateNowPlaying() }
     }
-    private func effectiveCrossfade() -> Double {
+    func effectiveCrossfade() -> Double {
         if automixEnabled { return max(crossfadeSeconds, 6) }
         return crossfadeSeconds
     }

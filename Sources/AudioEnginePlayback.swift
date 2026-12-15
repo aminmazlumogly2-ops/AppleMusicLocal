@@ -106,7 +106,7 @@ extension AudioEngine {
     private func schedule(file: AVAudioFile, fromFrame: AVAudioFramePosition, on player: AVAudioPlayerNode, token: Int, isActiveSink: Bool) {
         let remaining = file.length - fromFrame
         guard remaining > 0 else { return }
-        player.scheduleSegment(file, startingFrame: fromFrame, frameCount: AVAudioFrameCount(remaining), options: []) { [weak self] in
+        player.scheduleSegment(file, startingFrame: fromFrame, frameCount: AVAudioFrameCount(remaining), at: nil, options: []) { [weak self] in
             guard let self else { return }
             DispatchQueue.main.async {
                 let isB = (player === self.playerB)
@@ -208,7 +208,7 @@ extension AudioEngine {
             player.stop()
             tp.rate = 1; tp.pitch = 0
             if targetUseB { tokenB = token } else { tokenA = token }
-            player.scheduleSegment(file, startingFrame: 0, frameCount: AVAudioFrameCount(file.length), options: []) { [weak self] in
+            player.scheduleSegment(file, startingFrame: 0, frameCount: AVAudioFrameCount(file.length), at: nil, options: []) { [weak self] in
                 guard let self else { return }
                 DispatchQueue.main.async {
                     let myToken = targetUseB ? self.tokenB : self.tokenA
